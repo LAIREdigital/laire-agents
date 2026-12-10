@@ -9,6 +9,19 @@ dry run of the code predicts what the workflow will do.
 HubSpot agents and workflows can't be created through the API from here.
 Build in the UI. Everything below is paste ready.
 
+## Prototype and build script
+
+`build_gate_workflow.py` creates section 3 by API, switched off: one branch per
+rule outcome, each setting result, source, confidence and reason, and a default
+branch for the agent step. Create the properties first. Prototype built in the
+LAIRE portal on 2026-12-10 with stand-in Contact Entity Type and Institution Type
+properties in an "ICP Qualifier (prototype)" group.
+
+Not in the script, add in the UI: the Custom agent action on the default
+branch, ICP Checked Date (set to enrollment date), ICP Run Count, set marketing
+contact on pass, enrichment and the second run, the review task. Created date
+after go-live in enrollment.
+
 ## 1. Properties (contact)
 
 | Internal name | Label | Type | Options |
