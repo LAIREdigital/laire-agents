@@ -31,8 +31,8 @@ Gate writes nothing to HubSpot from the code. The workflow and Custom agent writ
 
 ## How it scores
 
-1. Hard disqualifiers (excluded industry, country, free email, student titles). Any hit is `bad_fit`.
-2. Weighted criteria (industry, size, title seniority, geography). Score 0 to 100.
+1. Hard disqualifiers (excluded industry, country, free email, excluded domain such as `hubspot.com`, student titles). Any hit is `bad_fit`.
+2. Weighted criteria (industry, size, title seniority, geography). Score 0 to 100 on the fields that are filled. A blank field is not held against the lead. Under 60% of the weight known (`min_known`) means `borderline` with "Not enough data to judge", never `bad_fit`.
 3. Gray band (default 40 to 69): optional model call with `prompts/system.md` for a reason. Off without `ANTHROPIC_API_KEY`.
 4. Verdict: `good_fit`, `borderline`, `bad_fit`.
 
@@ -58,7 +58,25 @@ PYTHONPATH=src python3 -m icp_qualifier run --icp-name acme --days 7 --source PA
 - Pulls contacts created in the last N days (portal 533215). `--source` filters Original Source, e.g. `PAID_SOCIAL`.
 - Fills missing industry, size, country from the associated company.
 - HubSpot stores contact size as a range ("5-25"). A range that overlaps the ICP range counts as a fit.
+- Skips customer contacts and contacts at a customer company (lifecycle stage customer or evangelist).
 - Report only by default. Prints verdict, score, reasons per contact.
+- `--notify` posts one Slack digest of bad_fit and borderline leads, with record links, to the incoming webhook in `SLACK_WEBHOOK_URL` (or the variable named in the ICP's `slack.webhook_env`). No webhook, no post, and it says so.
+
+Weekly routine: `run --icp-name laire --days 7 --notify`, add `--write` once the mapping is approved.
+
+## Test before launch (eval)
+
+```
+PYTHONPATH=src python3 -m icp_qualifier eval --icp icps/laire.json --labeled labeled.json --target 85
+```
+
+`labeled.json` is a list of `{"lead": {...}, "label": "good_fit|borderline|bad_fit"}`, labeled by the account owner. Prints agreement, a confusion table and every miss. Exit 1 below target. Keep labeled files out of the repo.
+
+## LAIRE ICP
+
+`icps/laire.json`, copy in the Drive folder "LAIRE ICP Qualifier - Saved ICPs". Built from the 2026 MAP: industries
+(manufacturing, construction, financial services, SaaS, B2B professional services) and personas (Molly, Owen, Fran).
+Excludes `hubspot.com` and `lairedigital.com` and agency industries. The 10 to 1000 employee range is an assumption.
 
 ## Saved ICPs
 

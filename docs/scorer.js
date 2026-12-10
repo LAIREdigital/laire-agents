@@ -1,5 +1,9 @@
 // Browser port of icp-qualifier/src/icp_qualifier/scorer.py. Keep in sync.
 (function (root) {
+  // Blank fields are not evidence against a lead: score known fields only.
+  var MISSING = { industry: "Industry missing", employees: "Company size missing",
+                  seniority: "Job title missing", country: "Country missing" };
+  var MIN_KNOWN = 0.6;
   var SENIORITY_DEFAULT = ["owner", "founder", "ceo", "vp", "director", "head", "chief", "manager"];
   function s(v) { return String(v == null ? "" : v).trim(); }
   function num(v) { var n = parseFloat(v); return isNaN(n) ? null : n; }
@@ -24,6 +28,7 @@
     if (c && lc(r.countries).indexOf(c) >= 0) hits.push("Excluded country: " + s(lead.country));
     var email = s(lead.email).toLowerCase(), dom = email.indexOf("@") >= 0 ? email.split("@").pop() : "";
     if (dom && lc(r.free_email_domains).indexOf(dom) >= 0) hits.push("Free email domain: " + dom);
+    if (dom && lc(r.domains).indexOf(dom) >= 0) hits.push("Excluded domain: " + dom);
     var title = s(lead.jobtitle).toLowerCase(), kws = r.title_keywords || [];
     for (var i = 0; i < kws.length; i++) {
       if (title.indexOf(kws[i].toLowerCase()) >= 0) { hits.push("Title contains '" + kws[i] + "'"); break; }
@@ -58,13 +63,19 @@
       else reasons.push("Country off ICP: " + co);
     }
     var total = Object.keys(crit).reduce(function (a, k) { return a + (crit[k].weight || 0); }, 0) || 1;
-    return { score: Math.round(100 * score / total), reasons: reasons };
+    var missing = Object.keys(MISSING).reduce(function (a, k) {
+      return a + (crit[k] && reasons.indexOf(MISSING[k]) >= 0 ? (crit[k].weight || 0) : 0);
+    }, 0);
+    var known = total - missing;
+    return { score: known ? Math.round(100 * score / known) : 0, reasons: reasons, known: known / total };
   }
 
   function scoreLead(lead, icp) {
     var hits = disqualifiers(lead, icp.disqualifiers || {});
     if (hits.length) return { verdict: "bad_fit", score: 0, reasons: hits, source: "disqualifier" };
     var r = criteria(lead, icp.criteria || {}), t = icp.thresholds || { good: 70, borderline: 40 };
+    if (r.known < (icp.min_known == null ? MIN_KNOWN : icp.min_known))
+      return { verdict: "borderline", score: r.score, reasons: ["Not enough data to judge"].concat(r.reasons), source: "rules" };
     var v = r.score >= t.good ? "good_fit" : r.score >= t.borderline ? "borderline" : "bad_fit";
     return { verdict: v, score: r.score, reasons: r.reasons, source: "rules" };
   }

@@ -10,9 +10,9 @@ import urllib.request
 BASE = "https://api.hubapi.com"
 CONTACT_PROPS = [
     "email", "jobtitle", "company", "industry", "country", "numemployees",
-    "hs_analytics_source", "createdate", "not_a_fit_", "quality_of_lead",
+    "hs_analytics_source", "createdate", "not_a_fit_", "quality_of_lead", "lifecyclestage",
 ]
-COMPANY_PROPS = ["industry", "numberofemployees", "country", "name"]
+COMPANY_PROPS = ["industry", "numberofemployees", "country", "name", "lifecyclestage"]
 
 
 def _call(method, path, body=None):
@@ -85,6 +85,13 @@ def to_lead(contact, company=None):
         "country": p.get("country") or c.get("country"),
         "numberofemployees": p.get("numemployees") or c.get("numberofemployees"),
     }
+
+
+def is_customer(contact, company=None):
+    """Customer contacts, or contacts at a customer company, are not leads."""
+    stages = {(contact["properties"].get("lifecyclestage") or "").lower(),
+              ((company or {}).get("lifecyclestage") or "").lower()}
+    return bool(stages & {"customer", "evangelist"})
 
 
 def build_props(result, mapping):

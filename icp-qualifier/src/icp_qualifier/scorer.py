@@ -1,5 +1,11 @@
 """Rule based ICP scoring. Pure functions, no network."""
 
+# A blank field is not evidence against the lead. Score on known fields only,
+# and send thin records to borderline instead of bad_fit.
+MISSING = {"industry": "Industry missing", "employees": "Company size missing",
+           "seniority": "Job title missing", "country": "Country missing"}
+MIN_KNOWN = 0.6
+
 SENIORITY_DEFAULT = ["owner", "founder", "ceo", "vp", "director", "head", "chief", "manager"]
 
 
@@ -46,6 +52,8 @@ def _disqualifiers(lead, rules):
     domain = email.split("@")[-1] if "@" in email else ""
     if domain and domain in [d.lower() for d in rules.get("free_email_domains", [])]:
         hits.append("Free email domain: " + domain)
+    if domain and domain in [d.lower() for d in rules.get("domains", [])]:
+        hits.append("Excluded domain: " + domain)
     title = _s(lead.get("jobtitle")).lower()
     for kw in rules.get("title_keywords", []):
         if kw.lower() in title:
@@ -100,7 +108,10 @@ def _criteria(lead, crit):
             reasons.append("Country off ICP: " + country)
 
     total = sum(v.get("weight", 0) for v in crit.values()) or 1
-    return round(100 * score / total), reasons
+    missing = sum(crit[k].get("weight", 0) for k, label in MISSING.items()
+                  if k in crit and label in reasons)
+    known = total - missing
+    return (round(100 * score / known) if known else 0), reasons, known / total
 
 
 def score_lead(lead, icp):
@@ -108,8 +119,11 @@ def score_lead(lead, icp):
     hits = _disqualifiers(lead, icp.get("disqualifiers", {}))
     if hits:
         return {"verdict": "bad_fit", "score": 0, "reasons": hits, "source": "disqualifier"}
-    score, reasons = _criteria(lead, icp.get("criteria", {}))
+    score, reasons, known = _criteria(lead, icp.get("criteria", {}))
     t = icp.get("thresholds", {"good": 70, "borderline": 40})
+    if known < icp.get("min_known", MIN_KNOWN):
+        return {"verdict": "borderline", "score": score,
+                "reasons": ["Not enough data to judge"] + reasons, "source": "rules"}
     if score >= t["good"]:
         verdict = "good_fit"
     elif score >= t["borderline"]:

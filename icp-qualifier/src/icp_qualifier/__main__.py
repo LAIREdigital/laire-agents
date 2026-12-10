@@ -3,7 +3,7 @@ import json
 import os
 import sys
 
-from . import gate, hubspot, score_lead, slack_text
+from . import evals, gate, hubspot, notify, score_lead, slack_text
 from .model import gate_agent, refine
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -81,7 +81,20 @@ def cmd_score(a):
     return 0
 
 
-def cmd_run(a, call=hubspot._call):
+def cmd_eval(a):
+    with open(a.icp) as f:
+        icp = json.load(f)
+    with open(a.labeled) as f:
+        cases = json.load(f)
+    rep = evals.agreement(cases, icp, strict=not a.loose)
+    print(json.dumps(rep, indent=2))
+    ok = rep["agreement"] >= a.target
+    print("\nAgreement %s%% on %d cases, target %s%%: %s" % (
+        rep["agreement"], rep["cases"], a.target, "PASS" if ok else "BELOW TARGET"))
+    return 0 if ok else 1
+
+
+def cmd_run(a, call=hubspot._call, post=notify._post):
     icp = load_icp(icp_dir(a.icp_dir), a.icp_name)
     with open(MAPPING) as f:
         mapping = json.load(f)
@@ -91,11 +104,16 @@ def cmd_run(a, call=hubspot._call):
     contacts = hubspot.search_recent(a.days, a.source, a.limit, call=call)
     companies = hubspot.company_props([c["id"] for c in contacts], call=call)
     counts = {"good_fit": 0, "borderline": 0, "bad_fit": 0}
-    written = skipped = 0
+    written = skipped = customers = 0
+    scored = []
     for c in contacts:
+        if hubspot.is_customer(c, companies.get(c["id"])):
+            customers += 1
+            continue
         lead = hubspot.to_lead(c, companies.get(c["id"]))
         result = refine(lead, icp, score_lead(lead, icp), _prompt())
         counts[result["verdict"]] += 1
+        scored.append((lead, result, c["id"]))
         note = ""
         if a.write:
             held = hubspot.already_set(c, mapping)
@@ -110,13 +128,21 @@ def cmd_run(a, call=hubspot._call):
         print("%s | %s | %s | score %s | %s%s" % (
             c["id"], lead.get("email") or "no email", result["verdict"], result["score"],
             "; ".join(result["reasons"]) or "matches ICP", note))
-    print("\nChecked %d contacts from the last %d days. good %d, maybe %d, bad %d.%s" % (
-        len(contacts), a.days, counts["good_fit"], counts["borderline"], counts["bad_fit"],
+    print("\nChecked %d contacts from the last %d days. good %d, maybe %d, bad %d, customers skipped %d.%s" % (
+        len(contacts) - customers, a.days, counts["good_fit"], counts["borderline"], counts["bad_fit"], customers,
         " Wrote %d, skipped %d." % (written, skipped) if a.write else " Report only, nothing written."))
+    if a.notify:
+        text = notify.digest(scored, icp)
+        if text is None:
+            print("Slack: nothing to flag.")
+        elif notify.send(text, icp, post=post):
+            print("Slack: posted digest.")
+        else:
+            print("Slack: no webhook set (SLACK_WEBHOOK_URL), digest not sent.", file=sys.stderr)
     return 0
 
 
-def main(argv=None, call=hubspot._call):
+def main(argv=None, call=hubspot._call, post=notify._post):
     argv = list(sys.argv[1:] if argv is None else argv)
     if argv and argv[0] == "run":
         p = argparse.ArgumentParser(prog="icp_qualifier run")
@@ -126,7 +152,15 @@ def main(argv=None, call=hubspot._call):
         p.add_argument("--source", help="HubSpot Original Source, e.g. PAID_SOCIAL")
         p.add_argument("--limit", type=int, default=100)
         p.add_argument("--write", action="store_true", help="write verdicts to HubSpot (needs approved mapping)")
-        return cmd_run(p.parse_args(argv[1:]), call=call)
+        p.add_argument("--notify", action="store_true", help="post one Slack digest of bad and borderline leads")
+        return cmd_run(p.parse_args(argv[1:]), call=call, post=post)
+    if argv and argv[0] == "eval":
+        p = argparse.ArgumentParser(prog="icp_qualifier eval")
+        p.add_argument("--icp", required=True)
+        p.add_argument("--labeled", required=True, help="JSON list of {lead, label}")
+        p.add_argument("--target", type=float, default=85.0)
+        p.add_argument("--loose", action="store_true", help="borderline agrees with either side")
+        return cmd_eval(p.parse_args(argv[1:]))
     if argv and argv[0] == "gate":
         p = argparse.ArgumentParser(prog="icp_qualifier gate")
         p.add_argument("--icp", required=True, help="gate config json (mode gate)")
