@@ -51,7 +51,7 @@ def search_recent(days, source=None, limit=100, call=_call, now=time.time):
     return out
 
 
-def company_props(contact_ids, call=_call):
+def company_props(contact_ids, call=_call, props=None):
     """Map contact id to associated company properties (first company only)."""
     result = {}
     for i in range(0, len(contact_ids), 100):
@@ -67,7 +67,7 @@ def company_props(contact_ids, call=_call):
             continue
         ids = sorted(set(pairs.values()))
         comps = call("POST", "/crm/v3/objects/companies/batch/read",
-                     {"properties": COMPANY_PROPS, "inputs": [{"id": c} for c in ids]})
+                     {"properties": props or COMPANY_PROPS, "inputs": [{"id": c} for c in ids]})
         by_id = {c["id"]: c.get("properties", {}) for c in comps.get("results", [])}
         for cid, coid in pairs.items():
             result[cid] = by_id.get(coid, {})
@@ -107,3 +107,55 @@ def already_set(contact, mapping):
 
 def write_props(contact_id, props, call=_call):
     return call("PATCH", "/crm/v3/objects/contacts/" + str(contact_id), {"properties": props})
+
+
+def gate_contacts(days, cfg, limit=100, call=_call, now=time.time):
+    """New contacts for the fit gate, with the fields gate.check reads.
+
+    Property names come from cfg["hubspot"] so each portal maps its own.
+    Report only: nothing here writes.
+    """
+    hp = cfg.get("hubspot", {})
+    ent = hp.get("contact_entity_type", "contact_entity_type")
+    inst = hp.get("company_institution_type", "institution_type")
+    rev = hp.get("company_revenue", "annualrevenue")
+    flag = hp.get("company_icp_result", "icp_fit_result")
+    since = str(int((now() - days * 86400) * 1000))
+    cprops = ["email", "country", "createdate", "lifecyclestage", "num_associated_deals",
+              "icp_fit_result", "icp_run_count", ent]
+    out, after = [], None
+    while len(out) < limit:
+        body = {"filterGroups": [{"filters": [{"propertyName": "createdate", "operator": "GTE", "value": since}]}],
+                "properties": cprops,
+                "sorts": [{"propertyName": "createdate", "direction": "DESCENDING"}],
+                "limit": min(100, limit - len(out))}
+        if after:
+            body["after"] = after
+        page = call("POST", "/crm/v3/objects/contacts/search", body)
+        out.extend({"id": r["id"], "properties": r.get("properties", {})} for r in page.get("results", []))
+        after = page.get("paging", {}).get("next", {}).get("after")
+        if not after:
+            break
+    companies = company_props([c["id"] for c in out], call=call,
+                              props=sorted(set(COMPANY_PROPS + ["domain", inst, rev, flag])))
+    rows = []
+    for c in out:
+        p, co = c["properties"], companies.get(c["id"]) or {}
+        rows.append({
+            "id": c["id"],
+            "createdate": p.get("createdate"),
+            "icp_fit_result": p.get("icp_fit_result"),
+            "run_count": int(p.get("icp_run_count") or 0),
+            "is_customer": (p.get("lifecyclestage") or "").lower() == "customer",
+            "open_deal": int(p.get("num_associated_deals") or 0) > 0,
+            "lead": {
+                "email": p.get("email"),
+                "entity_type": p.get(ent),
+                "institution_type": co.get(inst),
+                "revenue": co.get(rev),
+                "country": p.get("country") or co.get("country"),
+                "company_matched": bool(co),
+                "company_icp_result": co.get(flag),
+            },
+        })
+    return rows

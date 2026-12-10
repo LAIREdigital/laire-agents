@@ -1,0 +1,31 @@
+{
+  "client": "EXAMPLE HIGHER ED CLIENT",
+  "mode": "gate",
+  "go_live": "2027-01-04",
+  "rules": {
+    "entity_type": {
+      "pass": ["Higher Ed"],
+      "fail": ["Student", "Vendor", "Competitor", "Personal"]
+    },
+    "institution_type": {
+      "pass": ["4-year public", "4-year private nonprofit"],
+      "fail": ["2-year", "for-profit", "not higher ed"],
+      "fail_keywords": ["for-profit", "for profit", "2-year", "community college"]
+    },
+    "revenue": {"min": 25000000},
+    "country": {"pass": ["United States", "US", "USA"]},
+    "email": {
+      "free_domains": ["gmail.com", "yahoo.com", "hotmail.com", "outlook.com", "aol.com", "icloud.com", "proton.me"],
+      "disposable_domains": ["mailinator.com", "10minutemail.com", "guerrillamail.com", "tempmail.com"],
+      "spam_domains": [],
+      "role_prefixes": ["info", "admin", "office", "contact", "hello", "support", "webmaster"]
+    }
+  },
+  "hubspot": {
+    "contact_entity_type": "contact_entity_type",
+    "company_institution_type": "institution_type",
+    "company_revenue": "annualrevenue",
+    "company_icp_result": "icp_fit_result"
+  },
+  "credits": {"monthly_cap": 2500, "alert_at": [0.5, 0.8], "units_per_run_max": 5}
+}

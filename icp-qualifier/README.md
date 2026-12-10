@@ -17,6 +17,18 @@ Dry run by default. Prints verdict, score, reasons, and the Slack text.
 `--write` pushes to HubSpot and needs `HUBSPOT_TOKEN`. Leave it off until the
 property mapping in `context/icp.example.json` is approved.
 
+## Two modes
+
+- Score (default): 0 to 100 against a weighted ICP, verdict good_fit, borderline, bad_fit. Paid lead triage.
+- Gate: pass, fail or unknown, checked once per new contact. Every rule must pass, any fail is fail, blanks stay unknown. Unknowns get at most two agent runs (before and after enrichment), then a person. Config `context/icp.higher-ed.example.json`, HubSpot build in `docs/hubspot/icp-gate-higher-ed.md`.
+
+```
+PYTHONPATH=src python3 -m icp_qualifier gate --icp context/icp.higher-ed.example.json --lead contact.json
+PYTHONPATH=src python3 -m icp_qualifier gate-run --icp-name <saved config> --days 30
+```
+
+Gate writes nothing to HubSpot from the code. The workflow and Custom agent write the six ICP properties.
+
 ## How it scores
 
 1. Hard disqualifiers (excluded industry, country, free email, student titles). Any hit is `bad_fit`.

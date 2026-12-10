@@ -3,4 +3,5 @@ __pycache__/
 .env
 context/*.json
 !context/icp.example.json
+!context/icp.higher-ed.example.json
 icps/

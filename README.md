@@ -6,14 +6,15 @@
 2. Fill in the client profile and the lead, press Check lead.
 3. Copy the message to Slack.
 
-To run it automatically in HubSpot, use `docs/hubspot/icp-qualifier-agent.md`.
+To run it automatically in HubSpot, use `docs/hubspot/icp-qualifier-agent.md` (score) or
+`docs/hubspot/icp-gate-higher-ed.md` (pass, fail, unknown gate).
 
 ## What is here
 
 - `docs/index.html`: the site. `docs/scorer.js` is the scoring logic.
 - `docs/agent-architecture.md`: Brainstorm Agent Architecture. Catalog, shared lifecycle, decisions.
 - `_template/`: copy for every new agent.
-- `icp-qualifier/`: Agent 1. Scores new leads against a client ICP, tells the owner why.
+- `icp-qualifier/`: Agent 1. Scores new leads against a client ICP, or gates new contacts pass, fail, unknown. Tells the owner why.
 
 Lifecycle for every agent: plan usage, train on context and ICP, configure, test outputs, launch.
 

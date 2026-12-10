@@ -34,3 +34,30 @@ def refine(lead, icp, result, system_prompt, post=_post):
     except (KeyError, IndexError, ValueError, TypeError):
         pass
     return result
+
+
+def gate_agent(system_prompt, post=_post):
+    """Agent step for the fit gate. Returns agent(lead, cfg, rule_result).
+
+    No key: the agent is off and the contact stays unknown for review.
+    """
+    from .gate import parse_agent_reply
+
+    def agent(lead, cfg, rule_result):
+        key = os.environ.get("ANTHROPIC_API_KEY")
+        if not key:
+            return dict(rule_result, source="agent", confidence="low",
+                        reasons=["Agent off, no API key"] + rule_result["reasons"])
+        body = {"rules": cfg.get("rules", {}), "contact": lead, "rule_check": rule_result}
+        resp = post(
+            {"model": MODEL, "max_tokens": 200, "system": system_prompt,
+             "messages": [{"role": "user", "content": json.dumps(body)}]},
+            key,
+        )
+        try:
+            text = resp["content"][0]["text"]
+        except (KeyError, IndexError, TypeError):
+            text = ""
+        return parse_agent_reply(text, rule_result)
+
+    return agent

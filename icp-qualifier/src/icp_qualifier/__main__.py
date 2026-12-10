@@ -3,16 +3,53 @@ import json
 import os
 import sys
 
-from . import hubspot, score_lead, slack_text
-from .model import refine
+from . import gate, hubspot, score_lead, slack_text
+from .model import gate_agent, refine
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.join(HERE, "..", "..")
 MAPPING = os.path.join(ROOT, "hubspot_mapping.json")
 
 
-def _prompt():
-    return open(os.path.join(ROOT, "prompts", "system.md")).read()
+def _prompt(name="system.md"):
+    return open(os.path.join(ROOT, "prompts", name)).read()
+
+
+def cmd_gate(a):
+    with open(a.icp) as f:
+        cfg = json.load(f)
+    with open(a.lead) as f:
+        lead = json.load(f)
+    agent = gate_agent(_prompt("gate.md")) if os.environ.get("ANTHROPIC_API_KEY") else None
+    res = gate.run(lead, cfg, agent=agent, run_count=a.run_count)
+    print(json.dumps(dict(res, props=gate.props(res)), indent=2))
+    return 0
+
+
+def cmd_gate_run(a, call=hubspot._call):
+    cfg = load_icp(icp_dir(a.icp_dir), a.icp_name)
+    rows = hubspot.gate_contacts(a.days, cfg, a.limit, call=call)
+    agent = gate_agent(_prompt("gate.md")) if a.agent and os.environ.get("ANTHROPIC_API_KEY") else None
+    if a.agent and agent is None:
+        print("No ANTHROPIC_API_KEY, agent off. Unknowns go to review.", file=sys.stderr)
+    counts, runs = {}, 0
+    for r in rows:
+        ok, why = gate.eligible(r, cfg.get("go_live"))
+        if not ok:
+            counts["skipped"] = counts.get("skipped", 0) + 1
+            print("%s | %s | skipped, %s" % (r["id"], r["lead"].get("email") or "no email", why))
+            continue
+        res = gate.run(r["lead"], cfg, agent=agent, run_count=r["run_count"])
+        runs += res["run_count"] - r["run_count"]
+        counts[res["result"]] = counts.get(res["result"], 0) + 1
+        print("%s | %s | %s | %s | %s | %s" % (
+            r["id"], r["lead"].get("email") or "no email", res["result"], res["source"],
+            res["next"], "; ".join(res["reasons"])))
+    print("\nChecked %d contacts from the last %d days. pass %d, fail %d, unknown %d, skipped %d. "
+          "Agent runs %d. Report only, nothing written." % (
+              len(rows), a.days, counts.get("pass", 0), counts.get("fail", 0),
+              counts.get("unknown", 0), counts.get("skipped", 0), runs))
+    return 0
 
 
 def icp_dir(arg=None):
@@ -90,6 +127,20 @@ def main(argv=None, call=hubspot._call):
         p.add_argument("--limit", type=int, default=100)
         p.add_argument("--write", action="store_true", help="write verdicts to HubSpot (needs approved mapping)")
         return cmd_run(p.parse_args(argv[1:]), call=call)
+    if argv and argv[0] == "gate":
+        p = argparse.ArgumentParser(prog="icp_qualifier gate")
+        p.add_argument("--icp", required=True, help="gate config json (mode gate)")
+        p.add_argument("--lead", required=True, help="contact json file")
+        p.add_argument("--run-count", type=int, default=0, help="agent runs already used")
+        return cmd_gate(p.parse_args(argv[1:]))
+    if argv and argv[0] == "gate-run":
+        p = argparse.ArgumentParser(prog="icp_qualifier gate-run")
+        p.add_argument("--icp-name", required=True)
+        p.add_argument("--icp-dir")
+        p.add_argument("--days", type=int, default=7)
+        p.add_argument("--limit", type=int, default=100)
+        p.add_argument("--agent", action="store_true", help="call the model for unknowns (spends API tokens)")
+        return cmd_gate_run(p.parse_args(argv[1:]), call=call)
     if argv and argv[0] == "list-icps":
         p = argparse.ArgumentParser(prog="icp_qualifier list-icps")
         p.add_argument("--icp-dir")

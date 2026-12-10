@@ -1,11 +1,22 @@
 {
   "approved": false,
-  "note": "PROPOSED, not approved. Set approved to true only after Sam signs off. Portal 533215.",
-  "skip_if_already_set": ["not_a_fit_", "quality_of_lead"],
+  "note": "Option values checked against portal 533215 on 2026-12-10: not_a_fit_ is labeled 'Is a Good Fit?' (Yes/No), quality_of_lead High/Medium/Low, why_disqualified_ includes Industry and Company Size. Set approved to true only after Sam signs off.",
+  "skip_if_already_set": [
+    "not_a_fit_",
+    "quality_of_lead"
+  ],
   "verdicts": {
-    "good_fit": {"not_a_fit_": "Yes", "quality_of_lead": "High"},
-    "borderline": {"quality_of_lead": "Medium"},
-    "bad_fit": {"not_a_fit_": "No", "quality_of_lead": "Low"}
+    "good_fit": {
+      "not_a_fit_": "Yes",
+      "quality_of_lead": "High"
+    },
+    "borderline": {
+      "quality_of_lead": "Medium"
+    },
+    "bad_fit": {
+      "not_a_fit_": "No",
+      "quality_of_lead": "Low"
+    }
   },
   "why_disqualified_": {
     "prefix_to_value": {
