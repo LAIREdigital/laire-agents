@@ -33,7 +33,6 @@ Use only the contact and associated company fields. If a field is empty, say it 
 ## Tools and actions
 - Read contact and associated company properties.
 - Update contact: `not_a_fit_` and `quality_of_lead` (confirm option values in portal first), plus an ICP fit reason property.
-- Send Slack message to the contact owner or client channel with verdict and reason (bad_fit and borderline only).
 
 ## Test before launch
 Run `icp-qualifier/tests/fixtures` style leads. Agreement with human verdict target: 85 percent on 50 labeled leads.

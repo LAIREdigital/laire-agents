@@ -31,7 +31,7 @@ details{margin-top:24px}pre{background:var(--card);padding:12px;border-radius:6p
 <ol class="steps">
 <li>Fill in the client profile on the left (or keep the example).</li>
 <li>Fill in the lead on the right, or tap an example.</li>
-<li>Press Check lead. Copy the message to Slack.</li>
+<li>Press Check lead. Copy the message.</li>
 </ol>
 
 <div class="grid">
@@ -77,7 +77,7 @@ details{margin-top:24px}pre{background:var(--card);padding:12px;border-radius:6p
 <div id="result" aria-live="polite">
 <p id="verdict"></p><p class="mut" id="score"></p>
 <div id="msg"></div>
-<button type="button" id="copy">Copy message for Slack</button><span id="copied" class="mut"></span>
+<button type="button" id="copy">Copy message</button><span id="copied" class="mut"></span>
 </div>
 
 <h2>Use it in HubSpot</h2>
@@ -175,7 +175,7 @@ $("go").onclick=function(){
   box.style.display="block";box.className=CLS[r.verdict];
   $("verdict").textContent=LABEL[r.verdict];
   $("score").textContent="Score "+r.score+" out of 100";
-  $("msg").textContent=ICP.slackText(lead,r,cfg.client);
+  $("msg").textContent=ICP.summaryText(lead,r,cfg.client);
   $("copied").textContent="";
   box.scrollIntoView({behavior:"smooth",block:"nearest"});
 };

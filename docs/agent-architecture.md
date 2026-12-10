@@ -21,14 +21,14 @@ Agents, not tools: they fire on a trigger and act without being asked.
 2. Trigger: webhook, workflow, or scheduled routine. Batch when volume or token cost demands it.
 3. Reasoner: Claude with a fixed rubric plus free-text reasons. Deterministic checks first, model only for the gray band.
 4. Adapter: CRM read and write. HubSpot first. Interface is two functions, `fetch_leads` and `write_result`.
-5. Notify: Slack message to account owner with the reason. Never silent.
+5. Notify: the verdict and reason on the CRM record, where the owner works. No Slack for LAIRE.
 6. Feedback: owner marks verdict right or wrong. Feeds eval set and ICP doc edits.
 
 ## Lifecycle (use for every agent, every client)
 
 1. Plan usage: what decision does it change, who acts, what is the cost ceiling.
 2. Train on context: ICP doc, past good and bad leads, exclusion list.
-3. Configure: rubric weights, thresholds, property mapping, Slack target.
+3. Configure: rubric weights, thresholds, property mapping.
 4. Test outputs: run `evals/` cases, compare to human verdicts, target agreement before launch.
 5. Launch: dry run, then write mode on one client, then roll out.
 
@@ -43,4 +43,3 @@ Agents, not tools: they fire on a trigger and act without being asked.
 - HubSpot native ICP Qualifier agent (beta) vs this build: compare on same 50 leads.
 - Credit burn of native agent vs Claude API cost per lead.
 - Where non-HubSpot clients push leads (Sheet, webhook, CSV).
-- Which Slack channel the alerts post to per client.

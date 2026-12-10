@@ -133,7 +133,7 @@ def score_lead(lead, icp):
     return {"verdict": verdict, "score": score, "reasons": reasons, "source": "rules"}
 
 
-def slack_text(lead, result, client=""):
+def summary_text(lead, result, client=""):
     name = _s(lead.get("company")) or _s(lead.get("email")) or "Unknown lead"
     head = "[%s] %s: %s (score %s)" % (client or "ICP", name, result["verdict"], result["score"])
     return head + "\nWhy: " + ("; ".join(result["reasons"]) or "Matches ICP criteria")

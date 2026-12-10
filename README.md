@@ -4,7 +4,7 @@
 
 1. Open https://lairedigital.github.io/laire-agents/
 2. Fill in the client profile and the lead, press Check lead.
-3. Copy the message to Slack.
+3. Copy the message where the account owner will see it.
 
 To run it automatically in HubSpot, use `docs/hubspot/icp-qualifier-agent.md` (score) or
 `docs/hubspot/icp-gate-higher-ed.md` (pass, fail, unknown gate).

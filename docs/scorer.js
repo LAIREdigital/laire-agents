@@ -80,12 +80,12 @@
     return { verdict: v, score: r.score, reasons: r.reasons, source: "rules" };
   }
 
-  function slackText(lead, res, client) {
+  function summaryText(lead, res, client) {
     var name = s(lead.company) || s(lead.email) || "Unknown lead";
     return "[" + (client || "ICP") + "] " + name + ": " + res.verdict + " (score " + res.score + ")\nWhy: " +
       (res.reasons.join("; ") || "Matches ICP criteria");
   }
 
-  var api = { scoreLead: scoreLead, slackText: slackText };
+  var api = { scoreLead: scoreLead, summaryText: summaryText };
   if (typeof module !== "undefined" && module.exports) module.exports = api; else root.ICP = api;
 })(typeof window !== "undefined" ? window : this);

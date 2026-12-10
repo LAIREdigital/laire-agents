@@ -10,7 +10,7 @@ ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 REPO = os.path.dirname(ROOT)
 sys.path.insert(0, os.path.join(ROOT, "src"))
 
-from icp_qualifier import evals, hubspot, notify, score_lead, __main__ as cli  # noqa: E402
+from icp_qualifier import evals, hubspot, score_lead, __main__ as cli  # noqa: E402
 
 with open(os.path.join(ROOT, "context", "icp.example.json")) as f:
     ICP = json.load(f)
@@ -65,34 +65,8 @@ class Customers(unittest.TestCase):
         self.assertFalse(hubspot.is_customer({"properties": {"lifecyclestage": "lead"}}, {}))
 
 
-class Notify(unittest.TestCase):
-    def rows(self):
-        good = {"verdict": "good_fit", "score": 100, "reasons": []}
-        bad = {"verdict": "bad_fit", "score": 0, "reasons": ["Free email domain: gmail.com"]}
-        return [({"company": "Acme"}, good, "1"), ({"email": "x@gmail.com"}, bad, "2")]
 
-    def test_digest_only_flags_bad_and_borderline(self):
-        text = notify.digest(self.rows(), {"client": "LAIRE", "hubspot": {"portal_id": "533215"}})
-        self.assertTrue(text.startswith("1 new lead(s)"))
-        self.assertNotIn("Acme", text)
-        self.assertIn("/contacts/533215/record/0-1/2", text)
-
-    def test_nothing_to_flag(self):
-        self.assertIsNone(notify.digest(self.rows()[:1], {}))
-
-    def test_send_needs_webhook(self):
-        os.environ.pop("SLACK_WEBHOOK_URL", None)
-        sent = []
-        self.assertFalse(notify.send("hi", {}, post=lambda u, p: sent.append(p)))
-        os.environ["SLACK_WEBHOOK_URL"] = "https://hooks.example/x"
-        try:
-            self.assertTrue(notify.send("hi", {}, post=lambda u, p: sent.append((u, p))))
-        finally:
-            os.environ.pop("SLACK_WEBHOOK_URL")
-        self.assertEqual(sent, [("https://hooks.example/x", {"text": "hi"})])
-
-
-class RunSkipsAndNotifies(unittest.TestCase):
+class RunSkipsCustomers(unittest.TestCase):
     def test_run(self):
         tmp = tempfile.mkdtemp()
         with open(os.path.join(tmp, "l.json"), "w") as f:
@@ -101,26 +75,25 @@ class RunSkipsAndNotifies(unittest.TestCase):
             {"id": "1", "properties": {"email": "x@gmail.com", "jobtitle": "Student"}},
             {"id": "2", "properties": {"email": "c@client.com", "lifecyclestage": "customer"}},
         ]
+        seen = []
 
         def call(method, path, body=None):
+            seen.append(path)
             if path.endswith("/contacts/search"):
                 return {"results": contacts}
             if "associations" in path:
                 return {"results": []}
             raise AssertionError(path)
 
-        posts = []
-        os.environ["SLACK_WEBHOOK_URL"] = "https://hooks.example/x"
         os.environ.pop("ANTHROPIC_API_KEY", None)
-        try:
-            rc = cli.main(["run", "--icp-name", "l", "--icp-dir", tmp, "--notify"], call=call,
-                          post=lambda u, p: posts.append(p))
-        finally:
-            os.environ.pop("SLACK_WEBHOOK_URL")
-        self.assertEqual(rc, 0)
-        self.assertEqual(len(posts), 1)
-        self.assertIn("x@gmail.com", posts[0]["text"])
-        self.assertNotIn("client.com", posts[0]["text"])
+        import io, contextlib
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            self.assertEqual(cli.main(["run", "--icp-name", "l", "--icp-dir", tmp], call=call), 0)
+        self.assertIn("x@gmail.com", out.getvalue())
+        self.assertNotIn("client.com", out.getvalue())
+        self.assertIn("customers skipped 1", out.getvalue())
+        self.assertFalse(any("hooks" in p for p in seen))
 
 
 class Eval(unittest.TestCase):

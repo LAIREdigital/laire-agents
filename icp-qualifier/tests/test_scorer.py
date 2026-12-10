@@ -9,7 +9,7 @@ ROOT = os.path.abspath(os.path.join(HERE, ".."))
 ICP = os.path.join(ROOT, "context", "icp.example.json")
 sys.path.insert(0, os.path.join(ROOT, "src"))
 
-from icp_qualifier import score_lead, slack_text  # noqa: E402
+from icp_qualifier import score_lead, summary_text  # noqa: E402
 from icp_qualifier.model import refine  # noqa: E402
 
 
@@ -41,9 +41,9 @@ class Scorer(unittest.TestCase):
         r = score_lead({"email": "x@corp.com"}, ICP_CFG)
         self.assertIn("Industry missing", r["reasons"])
 
-    def test_slack_text(self):
+    def test_summary_text(self):
         lead = load("bad_fit.json")
-        txt = slack_text(lead, score_lead(lead, ICP_CFG), "EXAMPLE")
+        txt = summary_text(lead, score_lead(lead, ICP_CFG), "EXAMPLE")
         self.assertTrue(txt.startswith("[EXAMPLE]"))
         self.assertIn("Why:", txt)
 

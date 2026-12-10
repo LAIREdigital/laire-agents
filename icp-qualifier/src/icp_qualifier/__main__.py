@@ -3,7 +3,7 @@ import json
 import os
 import sys
 
-from . import evals, gate, hubspot, notify, score_lead, slack_text
+from . import evals, gate, hubspot, score_lead
 from .model import gate_agent, refine
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -77,7 +77,6 @@ def cmd_score(a):
         lead = json.load(f)
     result = refine(lead, icp, score_lead(lead, icp), _prompt())
     print(json.dumps(result, indent=2))
-    print(slack_text(lead, result, icp.get("client", "")))
     return 0
 
 
@@ -94,7 +93,7 @@ def cmd_eval(a):
     return 0 if ok else 1
 
 
-def cmd_run(a, call=hubspot._call, post=notify._post):
+def cmd_run(a, call=hubspot._call):
     icp = load_icp(icp_dir(a.icp_dir), a.icp_name)
     with open(MAPPING) as f:
         mapping = json.load(f)
@@ -105,7 +104,6 @@ def cmd_run(a, call=hubspot._call, post=notify._post):
     companies = hubspot.company_props([c["id"] for c in contacts], call=call)
     counts = {"good_fit": 0, "borderline": 0, "bad_fit": 0}
     written = skipped = customers = 0
-    scored = []
     for c in contacts:
         if hubspot.is_customer(c, companies.get(c["id"])):
             customers += 1
@@ -113,7 +111,6 @@ def cmd_run(a, call=hubspot._call, post=notify._post):
         lead = hubspot.to_lead(c, companies.get(c["id"]))
         result = refine(lead, icp, score_lead(lead, icp), _prompt())
         counts[result["verdict"]] += 1
-        scored.append((lead, result, c["id"]))
         note = ""
         if a.write:
             held = hubspot.already_set(c, mapping)
@@ -131,18 +128,10 @@ def cmd_run(a, call=hubspot._call, post=notify._post):
     print("\nChecked %d contacts from the last %d days. good %d, maybe %d, bad %d, customers skipped %d.%s" % (
         len(contacts) - customers, a.days, counts["good_fit"], counts["borderline"], counts["bad_fit"], customers,
         " Wrote %d, skipped %d." % (written, skipped) if a.write else " Report only, nothing written."))
-    if a.notify:
-        text = notify.digest(scored, icp)
-        if text is None:
-            print("Slack: nothing to flag.")
-        elif notify.send(text, icp, post=post):
-            print("Slack: posted digest.")
-        else:
-            print("Slack: no webhook set (SLACK_WEBHOOK_URL), digest not sent.", file=sys.stderr)
     return 0
 
 
-def main(argv=None, call=hubspot._call, post=notify._post):
+def main(argv=None, call=hubspot._call):
     argv = list(sys.argv[1:] if argv is None else argv)
     if argv and argv[0] == "run":
         p = argparse.ArgumentParser(prog="icp_qualifier run")
@@ -152,8 +141,7 @@ def main(argv=None, call=hubspot._call, post=notify._post):
         p.add_argument("--source", help="HubSpot Original Source, e.g. PAID_SOCIAL")
         p.add_argument("--limit", type=int, default=100)
         p.add_argument("--write", action="store_true", help="write verdicts to HubSpot (needs approved mapping)")
-        p.add_argument("--notify", action="store_true", help="post one Slack digest of bad and borderline leads")
-        return cmd_run(p.parse_args(argv[1:]), call=call, post=post)
+        return cmd_run(p.parse_args(argv[1:]), call=call)
     if argv and argv[0] == "eval":
         p = argparse.ArgumentParser(prog="icp_qualifier eval")
         p.add_argument("--icp", required=True)

@@ -13,7 +13,7 @@ python3 -m icp_qualifier --icp context/icp.example.json --lead tests/fixtures/ba
 
 Needs `src` on the path: `cd agents/icp-qualifier && PYTHONPATH=src python3 -m icp_qualifier ...`
 
-Dry run by default. Prints verdict, score, reasons, and the Slack text.
+Dry run by default. Prints verdict, score, reasons, and a one line summary.
 `--write` pushes to HubSpot and needs `HUBSPOT_TOKEN`. Leave it off until the
 property mapping in `context/icp.example.json` is approved.
 
@@ -60,9 +60,7 @@ PYTHONPATH=src python3 -m icp_qualifier run --icp-name acme --days 7 --source PA
 - HubSpot stores contact size as a range ("5-25"). A range that overlaps the ICP range counts as a fit.
 - Skips customer contacts and contacts at a customer company (lifecycle stage customer or evangelist).
 - Report only by default. Prints verdict, score, reasons per contact.
-- `--notify` posts one Slack digest of bad_fit and borderline leads, with record links, to the incoming webhook in `SLACK_WEBHOOK_URL` (or the variable named in the ICP's `slack.webhook_env`). No webhook, no post, and it says so.
-
-Weekly routine: `run --icp-name laire --days 7 --notify`, add `--write` once the mapping is approved.
+Weekly routine: `run --icp-name laire --days 7`, add `--write` once the mapping is approved. Verdicts live on the HubSpot record, no Slack.
 
 ## Test before launch (eval)
 
